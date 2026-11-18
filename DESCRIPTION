@@ -28,7 +28,7 @@ Imports:
     meta,
     readxl,
     shiny,
-    shinyjs
+    colourpicker,
 Suggests:
     spelling,
     testthat (>= 3.0.0)
@@ -38,4 +38,4 @@ Language: en-US
 LazyData: true
 Depends:
     R (>= 4.1)
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.1

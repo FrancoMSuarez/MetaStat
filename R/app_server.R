@@ -5,6 +5,22 @@
 #' @import shiny
 #' @noRd
 app_server <- function(input, output, session) {
+  # Store generated models for comparison
+  store_model <- function(label, model_obj) {
+    # Create a unique key so that multiple models with the same label are kept
+    base <- label
+    i <- 1
+    uniq_label <- base
+    while (!is.null(models_store$models[[uniq_label]])) {
+      i <- i + 1
+      uniq_label <- paste0(base, "_", i)
+    }
+    models_store$models[[uniq_label]] <- model_obj
+  }
+  models_store <- reactiveValues(models = list())
+
+  # Initialize the model comparison module (UI already added in app_ui)
+  mod_model_compare_server("model_compare", models_store)
   # Your application server logic
 
   shinyjs::useShinyjs()
@@ -23,6 +39,7 @@ app_server <- function(input, output, session) {
   shinyjs::hide(selector = '#navbar li a[data-value="navdif_medias"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navdif_medias_st"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navmedia"]')
+  shinyjs::hide(selector = '#navbar li a[data-value="visu"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navforest"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navchance"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navarcoseno"]')
@@ -33,7 +50,8 @@ app_server <- function(input, output, session) {
   shinyjs::hide(selector = '#navbar li a[data-value="navmetareg"]')
   shinyjs::hide(selector = '#navbar li a[data-value="metCont"]')
   shinyjs::hide(selector = '#navbar li a[data-value="metDis"]')
-  shinyjs::hide(selector = '#navbar li a[data-value="visu"]')
+  shinyjs::hide(selector = '#navbar li a[data-value="navcompare"]')
+
 
   observeEvent(input$navbar, {
     if (input$navbar == "navhome") {
@@ -43,7 +61,7 @@ app_server <- function(input, output, session) {
       shinyjs::hide(selector = '#navbar li a[data-value="navdif_medias"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navdif_medias_st"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navmedia"]')
-      shinyjs::hide(selector = '#navbar li a[data-value="navforest"]')
+      shinyjs::hide(selector = '#navbar li a[data-value="visu"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navchance"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navarcoseno"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navdifriesgo"]')
@@ -53,7 +71,8 @@ app_server <- function(input, output, session) {
       shinyjs::hide(selector = '#navbar li a[data-value="navmetareg"]')
       shinyjs::hide(selector = '#navbar li a[data-value="metCont"]')
       shinyjs::hide(selector = '#navbar li a[data-value="metDis"]')
-      shinyjs::hide(selector = '#navbar li a[data-value="visu"]')
+      shinyjs::hide(selector = '#navbar li a[data-value="navcompare"]')
+
     }
   })
 
@@ -77,7 +96,8 @@ app_server <- function(input, output, session) {
     shinyjs::hide(selector = '#navbar li a[data-value="navmetareg"]')
     shinyjs::hide(selector = '#navbar li a[data-value="metCont"]')
     shinyjs::hide(selector = '#navbar li a[data-value="metDis"]')
-    shinyjs::hide(selector = '#navbar li a[data-value="visu"]')
+    shinyjs::hide(selector = '#navbar li a[data-value="navcompare"]')
+
 
     if (selected_page() == "continuos" ) {
       shinyjs::show(selector = '#navbar li a[data-value="metCont"]')
@@ -91,6 +111,7 @@ app_server <- function(input, output, session) {
       shinyjs::show(selector = '#navbar li a[data-value="navfunel"]')
       shinyjs::show(selector = '#navbar li a[data-value="navmetareg"]')
       shinyjs::show(selector = '#navbar li a[data-value="visu"]')
+      shinyjs::show(selector = '#navbar li a[data-value="navcompare"]')
 
       updateTabsetPanel(session, "navbar", selected = "navdata")
 
@@ -107,6 +128,7 @@ app_server <- function(input, output, session) {
       shinyjs::show(selector = '#navbar li a[data-value="navfunel"]')
       shinyjs::show(selector = '#navbar li a[data-value="navmetareg"]')
       shinyjs::show(selector = '#navbar li a[data-value="visu"]')
+      shinyjs::show(selector = '#navbar li a[data-value="navcompare"]')
 
 
       updateTabsetPanel(session, "navbar", selected = "navdata")
@@ -125,13 +147,28 @@ app_server <- function(input, output, session) {
 
   observeEvent(input$navbar, {
     if (input$navbar == "navcociente") {
-      model <- mod_cociente_medias_server("cociente_medias_1",file_data)
+      raw_model <- mod_cociente_medias_server("cociente_medias_1", file_data)
+      # Safely evaluate if the returned object is a reactive closure
+      model <- if (is.function(raw_model)) {
+        tryCatch(raw_model(), error = function(e) {
+          warning("Failed to evaluate cociente model: ", e$message)
+          NULL
+        })
+      } else {
+        raw_model
+      }
+      # Store model with label based on fixed/random selection (if model is valid)
+      if (!is.null(model)) {
+        label <- if (!is.null(model$comb.fixed) && model$comb.fixed) "cociente_fixed" else "cociente_random"
+        store_model(label, model)
+      }
       mod_forestplot_server("forestplot_1", model)
       mod_funnel_server("funnel_1", model)
       mod_metaregresion_server("metaregresion_1", model, file_data)
     }
     else if (input$navbar == "navcorrelaciones") {
       model <- mod_correlaciones_server("correlaciones_1", file_data)
+      store_model("correlaciones", model)
       mod_forestplot_server("forestplot_1", model)
       mod_funnel_server("funnel_1", model)
       mod_metaregresion_server("metaregresion_1", model, file_data)
