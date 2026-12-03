@@ -148,8 +148,8 @@ mod_chance_server <- function(id,file_data){
         data = metaanalisis_df,
         sm = "OR",  # Cociente de medias
         studlab = Author,  # Etiquetas de estudios (autores)
-        comb.fixed = comb_fixed,
-        comb.random = comb_random,
+        common = comb_fixed,
+        random = comb_random,
         #outclab = "Metaanálisis de Efectos Fijos para Cociente de Medias",
         method.tau = input$method_tau,
         backtransf = TRUE,
@@ -168,22 +168,22 @@ mod_chance_server <- function(id,file_data){
         res1 <- data.frame(summary(m))
         res1$Ponderacion= res1$w.common/sum(res1$w.common)*100
         res1$Te_t=exp(res1$TE)
-        res1$seTE_t=exp(res1$seTE)
+        res1$seTE_t=res1$seTE
         res1$lower_tr=exp(res1$lower)
         res1$upper_tr=exp(res1$upper)
         res1 <- dplyr::select( res1, "event.e", "n.e","event.c","n.c","studlab","Te_t","seTE_t","lower_tr","upper_tr","zval","pval","w.common", "Ponderacion")
-        colnames(res1)=c("E.E", "N.E", "E.C", "N.C", "Estudio", "OR", "EE.OR", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
+        colnames(res1)=c("Ev.E", "N.E", "Ev.C", "N.C", "Estudio", "OR", "EE ln(OR)", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
         return(res1) }
 
       if (m$common == FALSE){
         res1 <- data.frame(summary(m))
         res1$Ponderacion= res1$w.random/sum(res1$w.random)*100
         res1$Te_t=exp(res1$TE)
-        res1$seTE_t=exp(res1$seTE)
+        res1$seTE_t=res1$seTE
         res1$lower_tr=exp(res1$lower)
         res1$upper_tr=exp(res1$upper)
         res1 <- dplyr::select( res1, "event.e", "n.e","event.c","n.c","studlab","Te_t","seTE_t","lower_tr","upper_tr","zval","pval","w.random", "Ponderacion")
-        colnames(res1)=c("E.E", "N.E", "E.C", "N.C", "Estudio", "OR", "EE.OR", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
+        colnames(res1)=c("Ev.E", "N.E", "Ev.C", "N.C", "Estudio", "OR", "EE ln(OR)", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
         return(res1) }
     })
 
@@ -195,12 +195,12 @@ mod_chance_server <- function(id,file_data){
           data.frame(
             Subgrupos = m[["subgroup.levels"]],
             Estimacion = exp(m[["TE.common.w"]]),
-            EE = exp(m[["seTE.common.w"]]),
+            EE = m[["seTE.common.w"]],
             `LI[95%]` = exp(m[["lower.common.w"]]),
             `LS[95%]` = exp(m[["upper.common.w"]]),
             `Ponderación`= m$w.common.w / sum(m$w.common.w) * 100
           )
-        colnames(res8dt) = c("Subgrupo","Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación")
+        colnames(res8dt) = c("Subgrupo","Estimación", "EE ln", "LI[95%]", "LS[95%]", "Ponderación")
         return(res8dt)
       }
 
@@ -209,12 +209,12 @@ mod_chance_server <- function(id,file_data){
           data.frame(
             Subgrupos = m[["subgroup.levels"]],
             Estimacion = exp(m[["TE.random.w"]]),
-            EE = exp(m[["seTE.random.w"]]),
+            EE = m[["seTE.random.w"]],
             `LI[95%]` = exp(m[["lower.random.w"]]),
             `LS[95%]` = exp(m[["upper.random.w"]]),
             `Ponderación`= m$w.common.w / sum(m$w.common.w) * 100
           )
-        colnames(res8dt) = c("Subgrupo","Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación")
+        colnames(res8dt) = c("Subgrupo","Estimación", "EE ln", "LI[95%]", "LS[95%]", "Ponderación")
         return(res8dt)
       }
 
@@ -225,7 +225,7 @@ mod_chance_server <- function(id,file_data){
       m <- model()
       req(m)
       if(m$common == TRUE){
-        res3 <- as.data.frame(cbind(exp(m$TE.fixed), exp(m$lower.fixed), exp(m$upper.fixed), m$zval.fixed, round(m$pval.fixed, digits=5) ))
+        res3 <- as.data.frame(cbind(exp(m$TE.common), exp(m$lower.common), exp(m$upper.common), m$zval.common, round(m$pval.common, digits=5) ))
         colnames(res3)=c("OR", "LI[95%]", "LS[95%]", "Z", "valor-p")
         return(res3)
       }
@@ -253,7 +253,7 @@ mod_chance_server <- function(id,file_data){
       )
       model_summary <- DT::formatRound(
         model_summary,
-        columns = c("E.E", "N.E", "E.C", "N.C", "OR", "EE.OR",
+        columns = c("Ev.E", "N.E", "Ev.C", "N.C", "OR", "EE ln(OR)",
                     "LI[95%]", "LS[95%]", "Z", "Ponderación" , "Ponderación (%)"),
         digits = 2
       )
@@ -268,7 +268,7 @@ mod_chance_server <- function(id,file_data){
 
       res2 <- as.data.frame(cbind(m$k, sum(m$n.e), sum(m$n.c)))
       colnames(res2)=c("Total de Estudios",
-                       "N Grupo Exterimental",
+                       "N Grupo Experimental",
                        "N Grupo Control")
       res2 <- DT::datatable(res2,
                             rownames = F,
@@ -381,7 +381,7 @@ mod_chance_server <- function(id,file_data){
 
         res8 <- DT::formatRound(
           res8,
-          columns = c("Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación"),
+          columns = c("Estimación", "EE ln", "LI[95%]", "LS[95%]", "Ponderación"),
           digits = 2
         )
 
@@ -435,11 +435,19 @@ mod_chance_server <- function(id,file_data){
                             "p-value")
 
 
+        # Prueba entre subgrupos: usa la del modelo ajustado (comun o aleatorio)
+        if (isTRUE(m$common)) {
+          Qb <- m$Q.b.common; dfb <- m$df.Q.b; pQb <- m$pval.Q.b.common
+        } else {
+          Qb <- m$Q.b.random
+          dfb <- if (!is.null(m$df.Q.b.random)) m$df.Q.b.random else m$df.Q.b
+          pQb <- m$pval.Q.b.random
+        }
         res11 <- data.frame(
           "Entre Subgrupos",
-          m$Q.b.common,
-          m$df.Q.b,
-          m$pval.Q.b.common
+          unlist(Qb)[1],
+          unlist(dfb)[1],
+          unlist(pQb)[1]
         )
 
         colnames(res11) = c("Diferencias",

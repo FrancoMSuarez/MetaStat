@@ -21,14 +21,16 @@ URL: https://github.com/FrancoMSuarez/MetaStat,
 BugReports: https://github.com/FrancoMSuarez/MetaStat/issues
 Imports:
     bslib,
+    colourpicker,
     config,
     dplyr,
     DT,
+    ggplot2,
     golem,
+    gtable,
     meta,
     readxl,
     shiny,
-    colourpicker,
 Suggests:
     spelling,
     testthat (>= 3.0.0)

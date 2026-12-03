@@ -17,7 +17,7 @@ mod_metaregresion_ui <- function(id) {
                     choices = c("", NULL),
                     selected = ""),
 
-        actionButton(ns("metaregresion"), "Ajustar Metaregresion",
+        actionButton(ns("metaregresion"), "Ajustar meta-regresión",
                      class = "btn-primary")
       ),
 
@@ -44,8 +44,6 @@ mod_metaregresion_server <- function(id, model, file_data){
       df <- file_data()
       req(df)
 
-      print(colnames(df))
-
       updateSelectInput(session, "covar", choices = c("",names(df)))
 
     })
@@ -53,8 +51,6 @@ mod_metaregresion_server <- function(id, model, file_data){
     observeEvent(input$metaregresion, {
 
       req(input$covar)
-
-      print(input$covar)
       req(model())
       #browser()
       model <- model()
@@ -166,7 +162,7 @@ mod_metaregresion_server <- function(id, model, file_data){
 
       output$tablas2 <- renderUI({
         tagList(
-          h4(cat("Mixed-Effects Model (k =",metaregres$k.all,")")),
+          h4(paste0("Modelo de efectos mixtos (k = ", metaregres$k.all, ")")),
           h4("Tabla 1: Estadísticas del modelo"),
           DT::DTOutput(ns("tabla1")),
           h4("Tabla 2: Cuantificación de heterogeneidad"),

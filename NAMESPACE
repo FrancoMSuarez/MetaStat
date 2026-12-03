@@ -5,7 +5,12 @@ import(colourpicker)
 import(meta)
 import(readxl)
 import(shiny)
-importFrom(bslib,card)
+importFrom(bslib,
+  card,
+  card_header,
+  layout_sidebar,
+  sidebar
+)
 importFrom(golem,
   activate_js,
   add_resource_path,
@@ -16,7 +21,9 @@ importFrom(golem,
 importFrom(grDevices,
   dev.cur,
   dev.off,
-  pdf
+  pdf,
+  png,
+  svg
 )
 importFrom(shiny,
   HTML,

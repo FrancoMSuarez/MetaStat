@@ -129,8 +129,8 @@ mod_proporcion_server <- function(id, file_data){
         data = metaanalisis_df,
         sm = "PRAW",
         studlab = Author,  # Etiquetas de estudios (autores)
-        comb.fixed = comb_fixed,
-        comb.random = comb_random,
+        common = comb_fixed,
+        random = comb_random,
         method.tau = input$method_tau,
         backtransf = TRUE,
         subgroup = if (!is.null(metaanalisis_df$Subgroup) &&
@@ -169,8 +169,8 @@ mod_proporcion_server <- function(id, file_data){
             Subgrupo = m[["subgroup.levels"]],
             Estimación = m[["TE.common.w"]],
             EE = m[["seTE.common.w"]],
-            `LI[95%]` = m[["lower.fixed.w"]],
-            `LS[95%]` = m[["upper.fixed.w"]],
+            `LI[95%]` = m[["lower.common.w"]],
+            `LS[95%]` = m[["upper.common.w"]],
             `Ponderación` = (m$w.common.w / sum(m$w.common.w)) * 100
           )
         colnames(res8dt) = c("Subgrupo","Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación")
@@ -198,7 +198,7 @@ mod_proporcion_server <- function(id, file_data){
       m <- model()
       req(m)
       if(m$common == TRUE){
-        res3 <- as.data.frame(cbind(m$TE.fixed, m$lower.fixed, m$upper.fixed ))
+        res3 <- as.data.frame(cbind(m$TE.common, m$lower.common, m$upper.common ))
         colnames(res3)=c("Proporción", "LI[95%]", "LS[95%]")
         return(res3)
       }
@@ -401,11 +401,19 @@ mod_proporcion_server <- function(id, file_data){
                             "p-value")
 
 
+        # Prueba entre subgrupos: usa la del modelo ajustado (comun o aleatorio)
+        if (isTRUE(m$common)) {
+          Qb <- m$Q.b.common; dfb <- m$df.Q.b; pQb <- m$pval.Q.b.common
+        } else {
+          Qb <- m$Q.b.random
+          dfb <- if (!is.null(m$df.Q.b.random)) m$df.Q.b.random else m$df.Q.b
+          pQb <- m$pval.Q.b.random
+        }
         res11 <- data.frame(
           "Entre Subgrupos",
-          m$Q.b.common,
-          m$df.Q.b,
-          m$pval.Q.b.common
+          unlist(Qb)[1],
+          unlist(dfb)[1],
+          unlist(pQb)[1]
         )
 
         colnames(res11) = c("Diferencias",

@@ -162,8 +162,8 @@ mod_difdemedias_server <- function(id, file_data){
         data = metaanalisis_df,
         sm = "MD",  # Diferencias de media
         studlab = Author,  # Etiquetas de estudios (autores)
-        comb.fixed = comb_fixed,
-        comb.random = comb_random,
+        common = comb_fixed,
+        random = comb_random,
         #outclab = "Metaanálisis de Efectos Fijos para Cociente de Medias",
         method.tau = input$method_tau,
         backtransf = TRUE,  # Transformación inversa para el cociente
@@ -202,8 +202,8 @@ mod_difdemedias_server <- function(id, file_data){
             Subgrupo = m[["subgroup.levels"]],
             Estimación = m[["TE.common.w"]],
             EE = m[["seTE.common.w"]],
-            `LI[95%]` = m[["lower.fixed.w"]],
-            `LS[95%]` = m[["upper.fixed.w"]],
+            `LI[95%]` = m[["lower.common.w"]],
+            `LS[95%]` = m[["upper.common.w"]],
             `Ponderación` = (m$w.common.w / sum(m$w.common.w)) * 100
           )
         colnames(res8dt) = c("Subgrupo","Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación")
@@ -231,7 +231,7 @@ mod_difdemedias_server <- function(id, file_data){
       m <- model()
       req(m)
       if(m$common == TRUE){
-        res3 <- as.data.frame(cbind(m$TE.fixed, m$lower.fixed, m$upper.fixed, m$zval.fixed, round(m$pval.fixed, digits=5) ))
+        res3 <- as.data.frame(cbind(m$TE.common, m$lower.common, m$upper.common, m$zval.common, round(m$pval.common, digits=5) ))
         colnames(res3)=c("DM", "LI[95%]", "LS[95%]", "Z", "valor-p")
         return(res3)
       }
@@ -274,7 +274,7 @@ mod_difdemedias_server <- function(id, file_data){
 
       res2 <- as.data.frame(cbind(m$k, sum(m$n.e), sum(m$n.c)))
       colnames(res2)=c("Total de Estudios",
-                       "N Grupo Exterimental",
+                       "N Grupo Experimental",
                        "N Grupo Control")
       res2 <- DT::datatable(res2,
                             rownames = F,
@@ -441,11 +441,19 @@ mod_difdemedias_server <- function(id, file_data){
                             "p-value")
 
 
+        # Prueba entre subgrupos: usa la del modelo ajustado (comun o aleatorio)
+        if (isTRUE(m$common)) {
+          Qb <- m$Q.b.common; dfb <- m$df.Q.b; pQb <- m$pval.Q.b.common
+        } else {
+          Qb <- m$Q.b.random
+          dfb <- if (!is.null(m$df.Q.b.random)) m$df.Q.b.random else m$df.Q.b
+          pQb <- m$pval.Q.b.random
+        }
         res11 <- data.frame(
           "Entre Subgrupos",
-          m$Q.b.common,
-          m$df.Q.b,
-          m$pval.Q.b.common
+          unlist(Qb)[1],
+          unlist(dfb)[1],
+          unlist(pQb)[1]
         )
 
         colnames(res11) = c("Diferencias",
@@ -511,8 +519,8 @@ mod_difdemedias_server <- function(id, file_data){
       } else {
         tagList(
           h3(if(m$common == TRUE)
-          {"Tabla 1. Cociente de Medias con Efectos Fijos"}
-          else {"Tabla 1. Cociente de Medias con Efectos Aleatorios"}
+          {"Tabla 1. Diferencias de Medias con Efectos Fijos"}
+          else {"Tabla 1. Diferencias de Medias con Efectos Aleatorios"}
           ),
           downloadButton(ns("download_res1"), "Descargar Tabla 1"),
           model_summary,

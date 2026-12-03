@@ -22,7 +22,7 @@ mod_fileInput_ui <- function(id) {
     tags$hr(),
     radioButtons(ns("sep"), "Separador de columnas",
                  choices = c(Coma = ",",
-                             Semicolon = ";",
+                             "Punto y coma" = ";",
                              Tab = "\t"),
                  selected = ","),
     tags$hr(),
@@ -46,15 +46,15 @@ mod_fileInput_server <- function(id){
       req(input$file1)
       tryCatch(
         {
-          first_row <- readLines(input$file1$datapath, n = 1)
-          decimal_sep <- if (grepl(",", first_row)) "," else "."
 
           if (grepl("\\.csv$", input$file1$name)) {
-            df <- utils::read.csv(input$file1$datapath, header = input$header, sep = input$sep)
+            df <- utils::read.csv(input$file1$datapath, header = input$header, sep = input$sep,
+                                  dec = if (input$decimal != input$sep) input$decimal else ".")
           } else if (grepl("\\.xlsx$|\\.xls$", input$file1$name)) {
-            df <- readxl::read_excel(input$file1$datapath)
+            df <- readxl::read_excel(input$file1$datapath, col_names = input$header)
           } else if (grepl("\\.txt$", input$file1$name)) {
-            df <- utils::read.table(input$file1$datapath, header = input$header, sep = input$sep)
+            df <- utils::read.table(input$file1$datapath, header = input$header, sep = input$sep,
+                                    dec = if (input$decimal != input$sep) input$decimal else ".")
           } else {
             df <- NULL
           }
@@ -77,14 +77,6 @@ mod_fileInput_server <- function(id){
       )
     })
 
-    output$contents <- renderTable({
-      df <- data()
-      if (input$disp == "head") {
-        return(utils::head(df))
-      } else {
-        return(df)
-      }
-    })
 
     return(data)
   })

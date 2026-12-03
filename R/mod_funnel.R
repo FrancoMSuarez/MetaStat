@@ -44,8 +44,6 @@ mod_funnel_server <- function(id, model){
     output$funnel_plot <- renderPlot({
       req(model())
 
-      print(model())
-
       graphics::par(mar = c(4, 4, 2, 1))
       meta::funnel(model(), studlab = input$show_studlab)
     })
@@ -53,8 +51,6 @@ mod_funnel_server <- function(id, model){
 
     output$baujat_plot <- renderPlot({
       req(model())
-
-      print(model())
 
       graphics::par(mar = c(4, 4, 2, 1))
       meta::baujat(model(), studlab = input$show_studlab)

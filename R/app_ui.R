@@ -129,7 +129,7 @@ app_ui <- function(request) {
 
       # Visualización
       bslib::nav_menu(
-        "Visualizacion",
+        "Visualización",
         value = "visu",
         icon = icon("tree"),
         bslib::nav_panel(

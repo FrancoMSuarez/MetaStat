@@ -143,8 +143,8 @@ mod_dif_risk_server <- function(id, file_data){
         data = metaanalisis_df,
         sm = "RD",
         studlab = Author,  # Etiquetas de estudios (autores)
-        comb.fixed = comb_fixed,
-        comb.random = comb_random,
+        common = comb_fixed,
+        random = comb_random,
         #outclab = "Metaanálisis de Efectos Fijos para Cociente de Medias",
         method.tau = input$method_tau,
         backtransf = TRUE,
@@ -163,14 +163,14 @@ mod_dif_risk_server <- function(id, file_data){
         res1 <- data.frame(summary(m))
         res1$Ponderacion= res1$w.common/sum(res1$w.common)*100
         res1 <- dplyr::select( res1, "event.e", "n.e","event.c","n.c","studlab","TE","seTE","lower","upper","zval","pval","w.common", "Ponderacion")
-        colnames(res1)=c("E.E", "N.E", "E.C", "N.C", "Estudio", "RD", "EE.RD", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
+        colnames(res1)=c("Ev.E", "N.E", "Ev.C", "N.C", "Estudio", "RD", "EE.RD", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
         return(res1) }
 
       if (m$common == FALSE){
         res1 <- data.frame(summary(m))
         res1$Ponderacion= res1$w.random/sum(res1$w.random)*100
         res1 <- dplyr::select( res1, "event.e", "n.e","event.c","n.c","studlab","TE","seTE","lower","upper","zval","pval","w.random", "Ponderacion")
-        colnames(res1)=c("E.E", "N.E", "E.C", "N.C", "Estudio", "RD", "EE.RD", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
+        colnames(res1)=c("Ev.E", "N.E", "Ev.C", "N.C", "Estudio", "RD", "EE.RD", "LI[95%]", "LS[95%]", "Z", "valor-p", "Ponderación" , "Ponderación (%)")
         return(res1) }
     })
 
@@ -183,8 +183,8 @@ mod_dif_risk_server <- function(id, file_data){
             Subgrupo = m[["subgroup.levels"]],
             Estimación = m[["TE.common.w"]],
             EE = m[["seTE.common.w"]],
-            `LI[95%]` = m[["lower.fixed.w"]],
-            `LS[95%]` = m[["upper.fixed.w"]],
+            `LI[95%]` = m[["lower.common.w"]],
+            `LS[95%]` = m[["upper.common.w"]],
             `Ponderación` = (m$w.common.w / sum(m$w.common.w)) * 100
           )
         colnames(res8dt) = c("Subgrupo","Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación")
@@ -212,7 +212,7 @@ mod_dif_risk_server <- function(id, file_data){
       m <- model()
       req(m)
       if(m$common == TRUE){
-        res3 <- as.data.frame(cbind(m$TE.fixed, m$lower.fixed, m$upper.fixed, m$zval.fixed, round(m$pval.fixed, digits=5) ))
+        res3 <- as.data.frame(cbind(m$TE.common, m$lower.common, m$upper.common, m$zval.common, round(m$pval.common, digits=5) ))
         colnames(res3)=c("RD", "LI[95%]", "LS[95%]", "Z", "valor-p")
         return(res3)
       }
@@ -240,7 +240,7 @@ mod_dif_risk_server <- function(id, file_data){
       )
       model_summary <- DT::formatRound(
         model_summary,
-        columns = c("E.E", "N.E", "E.C", "N.C", "RD", "EE.RD",
+        columns = c("Ev.E", "N.E", "Ev.C", "N.C", "RD", "EE.RD",
                     "LI[95%]", "LS[95%]", "Z", "Ponderación" , "Ponderación (%)"),
         digits = 2
       )
@@ -255,7 +255,7 @@ mod_dif_risk_server <- function(id, file_data){
 
       res2 <- as.data.frame(cbind(m$k, sum(m$n.e), sum(m$n.c)))
       colnames(res2)=c("Total de Estudios",
-                       "N Grupo Exterimental",
+                       "N Grupo Experimental",
                        "N Grupo Control")
       res2 <- DT::datatable(res2,
                             rownames = F,
@@ -422,11 +422,19 @@ mod_dif_risk_server <- function(id, file_data){
                             "p-value")
 
 
+        # Prueba entre subgrupos: usa la del modelo ajustado (comun o aleatorio)
+        if (isTRUE(m$common)) {
+          Qb <- m$Q.b.common; dfb <- m$df.Q.b; pQb <- m$pval.Q.b.common
+        } else {
+          Qb <- m$Q.b.random
+          dfb <- if (!is.null(m$df.Q.b.random)) m$df.Q.b.random else m$df.Q.b
+          pQb <- m$pval.Q.b.random
+        }
         res11 <- data.frame(
           "Entre Subgrupos",
-          m$Q.b.common,
-          m$df.Q.b,
-          m$pval.Q.b.common
+          unlist(Qb)[1],
+          unlist(dfb)[1],
+          unlist(pQb)[1]
         )
 
         colnames(res11) = c("Diferencias",

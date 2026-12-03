@@ -1,112 +1,189 @@
 #' forestplot UI Function
 #'
-#' @description A shiny Module.
+#' @description A shiny Module for aesthetic Forest Plot visualization and export.
 #' @param id,input,output,session Internal parameters for {shiny}.
 #' @noRd
 #' @import shiny
 #' @import colourpicker
-#' @importFrom bslib card
-#'
-#' -------------------------------------------------------------------------
+#' @importFrom bslib card layout_sidebar sidebar
 mod_forestplot_ui <- function(id) {
   ns <- NS(id)
   tagList(
-    bslib::card(
-      style = "overflow: auto; width: 100%; height: auto;",
-      # Controles dinámicos (columnas + colores)
-      div(
-        style = "overflow-y: auto;",
-        uiOutput(ns("dynamic_controls_ui"))
+    bslib::layout_sidebar(
+      sidebar = bslib::sidebar(
+        width = 320,
+        title = "Personalizar Forest Plot",
+        selectInput(
+          ns("plot_style"),
+          label = "Estilo del gráfico",
+          choices = c(
+            "Moderno (ggplot2)" = "modern",
+            "Minimalista / Publicación (ggplot2)" = "minimal",
+            "Cochrane / RevMan5 (meta)" = "revman",
+            "JAMA (meta)" = "jama",
+            "Clásico estándar (meta)" = "standard"
+          ),
+          selected = "modern"
+        ),
+        textInput(
+          ns("plot_title"),
+          label = "Título (opcional)",
+          value = "",
+          placeholder = "Ej: Metaanálisis de eficacia..."
+        ),
+        selectInput(
+          ns("sort_by"),
+          label = "Ordenar estudios",
+          choices = c(
+            "Orden original" = "original",
+            "Mayor a menor efecto" = "te_desc",
+            "Menor a mayor efecto" = "te_asc",
+            "Mayor peso (%)" = "weight_desc",
+            "Alfabético" = "alpha"
+          ),
+          selected = "original"
+        ),
+        uiOutput(ns("dynamic_cols_ui")),
+        tags$hr(),
+        colourpicker::colourInput(
+          ns("col_square"),
+          label = "Color de estudios",
+          value = "#2C7FB8"
+        ),
+        colourpicker::colourInput(
+          ns("col_diamond"),
+          label = "Color del diamante",
+          value = "#1B9E77"
+        ),
+        colourpicker::colourInput(
+          ns("col_line"),
+          label = "Color de intervalos (IC)",
+          value = "#4A5568"
+        ),
+        conditionalPanel(
+          condition = sprintf(
+            "input['%s'] == 'modern' || input['%s'] == 'minimal'",
+            ns("plot_style"), ns("plot_style")
+          ),
+          tags$hr(),
+          checkboxInput(ns("show_subgroups"), "Mostrar subgrupos (si existen)", value = TRUE),
+          checkboxInput(ns("show_overall_line"), "Línea vertical del efecto global", value = TRUE),
+          checkboxInput(ns("show_het"), "Mostrar heterogeneidad al pie", value = TRUE)
+        )
       ),
-      # Área del gráfico
-      div(
-        style = "overflow-y: auto;",
-        uiOutput(ns("dynamic_plot_ui"))
-      ),
-      # Botones de descarga
-      downloadButton(ns("download_plot"),  "Descargar Forest plot (PNG)"),
-      downloadButton(ns("download_plot2"), "Descargar Forest plot (PDF)")
+      bslib::card(
+        full_screen = TRUE,
+        bslib::card_header(
+          class = "d-flex justify-content-between align-items-center flex-wrap gap-2",
+          span("Forest Plot"),
+          div(
+            class = "d-flex gap-2",
+            downloadButton(ns("download_plot"), "PNG (300 dpi)", class = "btn-outline-primary btn-sm"),
+            downloadButton(ns("download_plot2"), "PDF (Vector)", class = "btn-outline-secondary btn-sm"),
+            downloadButton(ns("download_plot_svg"), "SVG (Vector)", class = "btn-outline-secondary btn-sm")
+          )
+        ),
+        div(
+          style = "overflow-y: auto; overflow-x: auto;",
+          uiOutput(ns("dynamic_plot_ui"))
+        )
+      )
     )
   )
 }
 
-# Carga del paquete necesario para los colourInput
-library(colourpicker)
-
 #' forestplot Server Functions
 #'
 #' @param id Internal module id.
-#' @param model Reactive expression that returns a meta forest plot model.
+#' @param model Reactive expression (or model object) that returns a meta model.
 #' @noRd
 mod_forestplot_server <- function(id, model) {
   moduleServer(id, function(input, output, session) {
-
     ns <- session$ns
 
-    ## --------------------------------------------------------------
-    ## UI: controles dinámicos (columnas + colores)
-    ## --------------------------------------------------------------
-    output$dynamic_controls_ui <- renderUI({
-      req(model())
-      cols <- names(model()$data)   # todas las columnas del data frame del modelo
+    get_model <- reactive({
+      if (is.function(model)) model() else model
+    })
 
-      tagList(
-        # Selector de columnas (permite repetir)
-        selectizeInput(
-          ns("cols_to_show"),
-          label = "Columnas a mostrar (puede repetir):",
-          choices = cols,
-          selected = cols,
-          multiple = TRUE,
-          options = list(plugins = list('remove_button'))
-        ),
-        # Colour pickers en fila (tres columnas)
-        fluidRow(
-          column(4, colourInput(ns("col_diamond"), "Color diamante", value = "blue")),
-          column(4, colourInput(ns("col_square"),  "Color cuadrado",  value = "black")),
-          column(4, colourInput(ns("col_line"),    "Color líneas",    value = "black"))
+    ## --------------------------------------------------------------
+    ## UI: selector dinámico de columnas opcionales
+    ## --------------------------------------------------------------
+    output$dynamic_cols_ui <- renderUI({
+      m <- get_model()
+      req(m)
+      cols <- if (!is.null(m$data)) names(m$data) else character(0)
+      cols <- setdiff(cols, c("studlab", ".studlab", "Author"))
+
+      selectizeInput(
+        ns("cols_to_show"),
+        label = "Columnas extra a mostrar:",
+        choices = cols,
+        selected = character(0),
+        multiple = TRUE,
+        options = list(
+          plugins = list("remove_button"),
+          placeholder = "Opcional (ej. N, año, media)..."
         )
       )
     })
 
     ## --------------------------------------------------------------
-    ## UI: salida del plot (altura ajustable)
+    ## UI: salida del plot (altura adaptable)
     ## --------------------------------------------------------------
     output$dynamic_plot_ui <- renderUI({
-      req(model())
-      total_studies <- length(model()$studlab)
-      plot_height <- max(700, 20 + total_studies * 17)
+      m <- get_model()
+      req(m)
+      total_studies <- length(m$studlab)
+      sub_vec <- if (!is.null(m$subgroup)) m$subgroup else m$byvar
+      n_sub <- if (!is.null(sub_vec)) length(unique(sub_vec[!is.na(sub_vec)])) else 0
+      total_rows <- total_studies + (if (n_sub > 1) n_sub * 2 else 0) + 4
+      plot_height <- max(480, 120 + total_rows * 26)
 
       div(
-        style = "flex-grow: 1; overflow-y: auto; border: 1px solid #ccc; padding: 2px;",
+        style = "padding: 4px;",
         plotOutput(ns("forest_plot"), height = paste0(plot_height, "px"))
       )
     })
 
     ## --------------------------------------------------------------
-    ## Render del forest plot usando columnas y colores elegidos
+    ## Helper para leer opciones actuales con valores por defecto
     ## --------------------------------------------------------------
-    output$forest_plot <- renderPlot({
-      req(model())
-      sel_cols <- if (!is.null(input$cols_to_show))
-        input$cols_to_show else names(model()$data)
-
-      tmp_mod <- model()
-      tmp_mod$data <- tmp_mod$data[, sel_cols, drop = FALSE]
-
-      col_dia  <- if (!is.null(input$col_diamond)) input$col_diamond else "blue"
-      col_sq   <- if (!is.null(input$col_square))  input$col_square else "black"
-      col_line <- if (!is.null(input$col_line))    input$col_line else "black"
-
-      graphics::par(mar = c(5, 4, 5, 2))
-      generate_forest_plot(
-        tmp_mod,
-        col.diamond      = col_dia,
-        col.square       = col_sq,
-        col.square.lines = col_line,
-        leftcols         = sel_cols
+    plot_params <- reactive({
+      list(
+        style             = if (!is.null(input$plot_style)) input$plot_style else "modern",
+        title             = if (!is.null(input$plot_title)) input$plot_title else "",
+        sort_by           = if (!is.null(input$sort_by)) input$sort_by else "original",
+        leftcols          = input$cols_to_show,
+        col.diamond       = if (!is.null(input$col_diamond)) input$col_diamond else "#1B9E77",
+        col.square        = if (!is.null(input$col_square)) input$col_square else "#2C7FB8",
+        col.square.lines  = if (!is.null(input$col_line)) input$col_line else "#4A5568",
+        show_subgroups    = if (!is.null(input$show_subgroups)) isTRUE(input$show_subgroups) else TRUE,
+        show_overall_line = if (!is.null(input$show_overall_line)) isTRUE(input$show_overall_line) else TRUE,
+        show_het          = if (!is.null(input$show_het)) isTRUE(input$show_het) else TRUE
       )
     })
+
+    ## --------------------------------------------------------------
+    ## Render del forest plot
+    ## --------------------------------------------------------------
+    output$forest_plot <- renderPlot({
+      m <- get_model()
+      req(m)
+      p <- plot_params()
+      generate_forest_plot(
+        model             = m,
+        col.diamond       = p$col.diamond,
+        col.square        = p$col.square,
+        col.square.lines  = p$col.square.lines,
+        leftcols          = p$leftcols,
+        style             = p$style,
+        title             = p$title,
+        sort_by           = p$sort_by,
+        show_subgroups    = p$show_subgroups,
+        show_overall_line = p$show_overall_line,
+        show_het          = p$show_het
+      )
+    }, res = 96)
 
     ## --------------------------------------------------------------
     ## Descarga PNG
@@ -114,20 +191,22 @@ mod_forestplot_server <- function(id, model) {
     output$download_plot <- downloadHandler(
       filename = function() paste0("forest_plot_", Sys.Date(), ".png"),
       content  = function(file) {
-        req(model())
-        sel_cols <- if (!is.null(input$cols_to_show))
-          input$cols_to_show else names(model()$data)
-
-        tmp_mod <- model()
-        tmp_mod$data <- tmp_mod$data[, sel_cols, drop = FALSE]
-
+        m <- get_model()
+        req(m)
+        p <- plot_params()
         save_forest_plot_png(
-          tmp_mod,
-          file,
-          col.diamond      = if (!is.null(input$col_diamond)) input$col_diamond else "blue",
-          col.square       = if (!is.null(input$col_square)) input$col_square else "black",
-          col.square.lines = if (!is.null(input$col_line)) input$col_line else "black",
-          leftcols         = sel_cols
+          model             = m,
+          file_name         = file,
+          col.diamond       = p$col.diamond,
+          col.square        = p$col.square,
+          col.square.lines  = p$col.square.lines,
+          leftcols          = p$leftcols,
+          style             = p$style,
+          title             = p$title,
+          sort_by           = p$sort_by,
+          show_subgroups    = p$show_subgroups,
+          show_overall_line = p$show_overall_line,
+          show_het          = p$show_het
         )
       },
       contentType = "image/png"
@@ -139,25 +218,52 @@ mod_forestplot_server <- function(id, model) {
     output$download_plot2 <- downloadHandler(
       filename = function() paste0("forest_plot_", Sys.Date(), ".pdf"),
       content  = function(file) {
-        req(model())
-        sel_cols <- if (!is.null(input$cols_to_show))
-          input$cols_to_show else names(model()$data)
-
-        tmp_mod <- model()
-        tmp_mod$data <- tmp_mod$data[, sel_cols, drop = FALSE]
-
-        message("Descarga iniciada, generando archivo PDF en: ", file)
+        m <- get_model()
+        req(m)
+        p <- plot_params()
         save_forest_plot_pdf(
-          tmp_mod,
-          file,
-          col.diamond      = if (!is.null(input$col_diamond)) input$col_diamond else "blue",
-          col.square       = if (!is.null(input$col_square)) input$col_square else "black",
-          col.square.lines = if (!is.null(input$col_line)) input$col_line else "black",
-          leftcols         = sel_cols
+          model             = m,
+          file_name         = file,
+          col.diamond       = p$col.diamond,
+          col.square        = p$col.square,
+          col.square.lines  = p$col.square.lines,
+          leftcols          = p$leftcols,
+          style             = p$style,
+          title             = p$title,
+          sort_by           = p$sort_by,
+          show_subgroups    = p$show_subgroups,
+          show_overall_line = p$show_overall_line,
+          show_het          = p$show_het
         )
-        message("Archivo PDF generado correctamente.")
       },
       contentType = "application/pdf"
+    )
+
+    ## --------------------------------------------------------------
+    ## Descarga SVG
+    ## --------------------------------------------------------------
+    output$download_plot_svg <- downloadHandler(
+      filename = function() paste0("forest_plot_", Sys.Date(), ".svg"),
+      content  = function(file) {
+        m <- get_model()
+        req(m)
+        p <- plot_params()
+        save_forest_plot_svg(
+          model             = m,
+          file_name         = file,
+          col.diamond       = p$col.diamond,
+          col.square        = p$col.square,
+          col.square.lines  = p$col.square.lines,
+          leftcols          = p$leftcols,
+          style             = p$style,
+          title             = p$title,
+          sort_by           = p$sort_by,
+          show_subgroups    = p$show_subgroups,
+          show_overall_line = p$show_overall_line,
+          show_het          = p$show_het
+        )
+      },
+      contentType = "image/svg+xml"
     )
   })
 }
