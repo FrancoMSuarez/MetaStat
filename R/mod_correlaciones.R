@@ -126,6 +126,7 @@ mod_correlaciones_server <- function(id, file_data){
         stats::complete.cases(metaanalisis_df[, c("r", "n")]), ]
 
       req(nrow(metaanalisis_df) > 0)
+      req(validar_datos(metaanalisis_df, "correlacion"))
 
       # Eleccion de efectos
       comb_fixed <- input$model_type == "fixed"

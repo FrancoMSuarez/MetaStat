@@ -131,6 +131,7 @@ mod_medias_server <- function(id, file_data){
         stats::complete.cases(metaanalisis_df[, c("N", "Media", "Se")]), ]
 
       req(nrow(metaanalisis_df) > 0)
+      req(validar_datos(metaanalisis_df, "una_media"))
 
       # Eleccion de efectos
       comb_fixed <- input$model_type == "fixed"

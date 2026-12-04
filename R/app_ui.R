@@ -36,8 +36,8 @@ app_ui <- function(request) {
           sidebar = bslib::sidebar(
             mod_fileInput_ui("fileInput_1")
           ),
-          bslib::layout_columns(
-            fillable = TRUE,
+          div(
+            mod_fileInput_status_ui("fileInput_1"),
             DT::dataTableOutput("file_preview")
           )
         )

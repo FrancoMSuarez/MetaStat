@@ -128,6 +128,7 @@ mod_proporcion_server <- function(id, file_data){
         stats::complete.cases(metaanalisis_df[, c("eventos", "N")]), ]
 
       req(nrow(metaanalisis_df) > 0)
+      req(validar_datos(metaanalisis_df, "proporcion"))
 
       # Eleccion de efectos
       comb_fixed <- input$model_type == "fixed"

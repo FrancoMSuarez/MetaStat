@@ -151,7 +151,7 @@ app_server <- function(input, output, session) {
     }
   })
 
-  file_data <- mod_fileInput_server("fileInput_1")
+  file_data <- mod_fileInput_server("fileInput_1", data_type = selected_page)
 
   output$file_preview <- DT::renderDataTable({
     req(file_data())

@@ -149,6 +149,7 @@ mod_difdemedias_server <- function(id, file_data){
         stats::complete.cases(metaanalisis_df[, c("Ne", "Me", "Se", "Nc", "Mc", "Sc")]), ]
 
       req(nrow(metaanalisis_df) > 0)
+      req(validar_datos(metaanalisis_df, "dos_continuos"))
 
       # Eleccion de efectos
       comb_fixed <- input$model_type == "fixed"

@@ -132,6 +132,7 @@ mod_dif_risk_server <- function(id, file_data){
         stats::complete.cases(metaanalisis_df[, c("Ee", "Ne", "Ec", "Nc")]), ]
 
       req(nrow(metaanalisis_df) > 0)
+      req(validar_datos(metaanalisis_df, "dos_binarios"))
 
       # Eleccion de efectos
       comb_fixed <- input$model_type == "fixed"
