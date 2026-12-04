@@ -108,7 +108,7 @@ mod_model_compare_server <- function(id, models_store) {
     output$plot_card_ui <- renderUI({
       df <- compare_tbl()
       req(df)
-      h <- max(260, 110 + nrow(df) * 42)
+      h <- max(260, 110 + nrow(df) * 42 * .font_scale())
       bslib::card(
         bslib::card_header("Comparación visual de estimaciones"),
         plotOutput(ns("compare_plot"), height = paste0(h, "px"))

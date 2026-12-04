@@ -180,6 +180,7 @@ mod_metaregresion_server <- function(id, model, file_data){
       output$tabla4 <- DT::renderDT({ res4 })
 
       output$graficoburbujas <- renderPlot({
+        graphics::par(cex = .font_scale())
         bubble(metaregres, studlab = TRUE)
       })
 

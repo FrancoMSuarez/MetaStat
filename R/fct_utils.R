@@ -9,6 +9,16 @@ NULL
 # -------------------------------------------------------------------------
 # Helper: find column names that satisfy a filter function
 # -------------------------------------------------------------------------
+# -------------------------------------------------------------------------
+# Escala de letra de todos los graficos de MetaStat
+# -------------------------------------------------------------------------
+# Cambiar este valor agranda (o achica) el texto de forest plot, funnel,
+# Baujat, burbujas y comparacion de modelos. 1 = tamano original.
+# Tambien puede fijarse sin tocar el codigo: options(metastat.font_scale = 1.4)
+.font_scale <- function() {
+  getOption("metastat.font_scale", 1.25)
+}
+
 find_vars <- function(data, filter) {
   names(data)[vapply(data, filter, logical(1))]
 }
@@ -203,6 +213,7 @@ build_compare_forest_plot <- function(compare_df) {
                      is.finite(compare_df$LS_95), , drop = FALSE]
   if (nrow(df) == 0) return(NULL)
 
+  fs <- .font_scale()
   df$Modelo <- factor(df$Modelo, levels = rev(df$Modelo))
   # Determine null line (1 if all measures are ratio-type, else 0)
   ratio_sms <- c("ROM", "OR", "RR", "HR", "IRR", "DOR")
@@ -225,24 +236,24 @@ build_compare_forest_plot <- function(compare_df) {
         x = LS_95,
         label = sprintf("  %.3f [%.3f; %.3f]", Estimacion, LI_95, LS_95)
       ),
-      hjust = 0, size = 3.4, show.legend = FALSE
+      hjust = 0, size = 3.4 * fs, show.legend = FALSE
     ) +
     ggplot2::scale_color_manual(values = pal_cols) +
     ggplot2::coord_cartesian(clip = "off") +
     ggplot2::labs(
-      title = "Comparacion visual de estimaciones globales (IC 95%)",
-      x = "Estimacion global",
+      title = "Comparación visual de estimaciones globales (IC 95%)",
+      x = "Estimación global",
       y = NULL,
       color = "Tipo de modelo"
     ) +
-    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme_minimal(base_size = 12 * fs) +
     ggplot2::theme(
       panel.grid.minor = ggplot2::element_blank(),
       panel.grid.major.y = ggplot2::element_line(color = "#F1F5F9"),
-      plot.title = ggplot2::element_text(face = "bold", size = 13),
+      plot.title = ggplot2::element_text(face = "bold", size = 13 * fs),
       axis.text.y = ggplot2::element_text(face = "bold", color = "#0F172A"),
       legend.position = "bottom",
-      plot.margin = ggplot2::margin(t = 10, r = 95, b = 10, l = 10)
+      plot.margin = ggplot2::margin(t = 10, r = 95 * fs, b = 10, l = 10)
     )
 
   if (all_ratio && all(df$LI_95 > 0)) {
@@ -591,6 +602,7 @@ build_ggplot_forest <- function(model,
   extra_cols <- built$extra_cols
   info <- built$info
   pal <- .forest_theme_palette(style)
+  fs <- .font_scale()
 
   n_data <- nrow(df)
   y_header <- n_data + 1L
@@ -672,7 +684,7 @@ build_ggplot_forest <- function(model,
     x_col <- if (show_x_axis) pal$text_color else "transparent"
     tick_col <- if (show_x_axis) pal$rule_color else "transparent"
     line_col <- if (show_x_axis) pal$rule_color else "transparent"
-    ggplot2::theme_minimal(base_size = 11) +
+    ggplot2::theme_minimal(base_size = 11 * fs) +
       ggplot2::theme(
         panel.grid       = ggplot2::element_blank(),
         panel.background = ggplot2::element_rect(fill = "white", color = NA),
@@ -681,11 +693,11 @@ build_ggplot_forest <- function(model,
         axis.text.y      = ggplot2::element_blank(),
         axis.ticks.y     = ggplot2::element_blank(),
         axis.title.x     = ggplot2::element_text(
-          size = 10, face = "bold", color = x_col,
+          size = 10 * fs, face = "bold", color = x_col,
           margin = ggplot2::margin(t = 6)
         ),
         axis.text.x      = ggplot2::element_text(
-          size = 9, color = x_col,
+          size = 9 * fs, color = x_col,
           margin = ggplot2::margin(t = 3)
         ),
         axis.ticks.x     = ggplot2::element_line(color = tick_col, linewidth = 0.4),
@@ -719,7 +731,7 @@ build_ggplot_forest <- function(model,
       txt = cn,
       face = "bold",
       color = pal$text_color,
-      size = 3.5,
+      size = 3.5 * fs,
       stringsAsFactors = FALSE
     )
     # Data cells
@@ -742,7 +754,7 @@ build_ggplot_forest <- function(model,
       txt = vals,
       face = faces,
       color = cols_txt,
-      size = ifelse(df$row_type %in% c("subgroup_header", "overall"), 3.4, 3.2),
+      size = ifelse(df$row_type %in% c("subgroup_header", "overall"), 3.4 * fs, 3.2 * fs),
       stringsAsFactors = FALSE
     )
   }
@@ -862,7 +874,7 @@ build_ggplot_forest <- function(model,
       "text",
       x = mid_header_x, y = y_header,
       label = "Forest Plot (IC 95%)",
-      fontface = "bold", size = 3.5, color = pal$text_color
+      fontface = "bold", size = 3.5 * fs, color = pal$text_color
     )
 
   if (info$is_log) {
@@ -895,24 +907,24 @@ build_ggplot_forest <- function(model,
   right_text_df <- rbind(
     data.frame(
       x = 18.5, y = y_header, txt = "Efecto [IC 95%]",
-      face = "bold", color = pal$text_color, size = 3.5, stringsAsFactors = FALSE
+      face = "bold", color = pal$text_color, size = 3.5 * fs, stringsAsFactors = FALSE
     ),
     data.frame(
       x = 27.2, y = y_header, txt = "Peso",
-      face = "bold", color = pal$text_color, size = 3.5, stringsAsFactors = FALSE
+      face = "bold", color = pal$text_color, size = 3.5 * fs, stringsAsFactors = FALSE
     ),
     data.frame(
       x = 18.5, y = df$y, txt = ci_str,
       face = ifelse(df$row_type %in% c("subgroup_summary", "overall"), "bold", "plain"),
       color = pal$text_color,
-      size = ifelse(df$row_type == "overall", 3.3, 3.15),
+      size = ifelse(df$row_type == "overall", 3.3 * fs, 3.15 * fs),
       stringsAsFactors = FALSE
     ),
     data.frame(
       x = 27.2, y = df$y, txt = w_str,
       face = ifelse(df$row_type %in% c("subgroup_summary", "overall"), "bold", "plain"),
       color = pal$muted_color,
-      size = ifelse(df$row_type == "overall", 3.3, 3.15),
+      size = ifelse(df$row_type == "overall", 3.3 * fs, 3.15 * fs),
       stringsAsFactors = FALSE
     )
   )
@@ -948,9 +960,9 @@ build_ggplot_forest <- function(model,
     g_right$heights <- max_h
   }
 
-  left_rel <- max(2.4, min(6.5, total_left_w * 0.085))
+  left_rel <- max(2.4, min(6.5 * fs, total_left_w * 0.085 * fs))
   combined <- gtable::gtable(
-    widths  = grid::unit(c(left_rel, 3.6, 2.3), "null"),
+    widths  = grid::unit(c(left_rel, 3.6, 2.3 * fs), "null"),
     heights = grid::unit(1, "null")
   )
   combined <- gtable::gtable_add_grob(combined, g_left,  t = 1, l = 1, clip = "off", name = "forest-left")
@@ -962,9 +974,9 @@ build_ggplot_forest <- function(model,
       trimws(title),
       x = grid::unit(0.02, "npc"),
       hjust = 0,
-      gp = grid::gpar(fontsize = 14, fontface = "bold", col = pal$text_color)
+      gp = grid::gpar(fontsize = 14 * fs, fontface = "bold", col = pal$text_color)
     )
-    combined <- gtable::gtable_add_rows(combined, heights = grid::unit(1.8, "lines"), pos = 0)
+    combined <- gtable::gtable_add_rows(combined, heights = grid::unit(1.8 * fs, "lines"), pos = 0)
     combined <- gtable::gtable_add_grob(
       combined, title_grob,
       t = 1, b = 1, l = 1, r = ncol(combined),
@@ -978,9 +990,9 @@ build_ggplot_forest <- function(model,
       het_txt,
       x = grid::unit(0.02, "npc"),
       hjust = 0,
-      gp = grid::gpar(fontsize = 9.5, col = pal$muted_color)
+      gp = grid::gpar(fontsize = 9.5 * fs, col = pal$muted_color)
     )
-    combined <- gtable::gtable_add_rows(combined, heights = grid::unit(1.6, "lines"), pos = -1)
+    combined <- gtable::gtable_add_rows(combined, heights = grid::unit(1.6 * fs, "lines"), pos = -1)
     combined <- gtable::gtable_add_grob(
       combined, het_grob,
       t = nrow(combined), b = nrow(combined), l = 1, r = ncol(combined),
@@ -1036,7 +1048,8 @@ generate_forest_plot <- function(model,
         col.square       = col.square,
         col.square.lines = col.square.lines,
         leftcols         = leftcols,
-        main             = main_title
+        main             = main_title,
+        fontsize         = 12 * .font_scale()
       )
     } else {
       meta::forest(
@@ -1044,7 +1057,8 @@ generate_forest_plot <- function(model,
         col.diamond      = col.diamond,
         col.square       = col.square,
         col.square.lines = col.square.lines,
-        main             = main_title
+        main             = main_title,
+        fontsize         = 12 * .font_scale()
       )
     }
   } else {
@@ -1060,7 +1074,8 @@ generate_forest_plot <- function(model,
       col.diamond      = col.diamond,
       col.square       = col.square,
       col.square.lines = col.square.lines,
-      main             = main_title
+      main             = main_title,
+      fontsize         = 12 * .font_scale()
     )
   }
 }
@@ -1090,7 +1105,7 @@ save_forest_plot_png <- function(model,
   if (!is.null(sub_vec)) {
     total_rows <- total_rows + length(unique(sub_vec)) * 2
   }
-  height_inches <- min(max(total_rows / studies_per_inch, min_height), max_height)
+  height_inches <- min(max(total_rows * .font_scale() / studies_per_inch, min_height), max_height)
 
   grDevices::png(
     file   = file_name,
@@ -1136,7 +1151,7 @@ save_forest_plot_pdf <- function(model,
   if (!is.null(sub_vec)) {
     total_rows <- total_rows + length(unique(sub_vec)) * 2
   }
-  height_inches <- max(6.5, total_rows * 0.30 + 1.5)
+  height_inches <- max(6.5, total_rows * 0.30 * .font_scale() + 1.5)
 
   grDevices::pdf(file_name, width = 13, height = height_inches)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -1175,7 +1190,7 @@ save_forest_plot_svg <- function(model,
   if (!is.null(sub_vec)) {
     total_rows <- total_rows + length(unique(sub_vec)) * 2
   }
-  height_inches <- max(6.5, total_rows * 0.30 + 1.5)
+  height_inches <- max(6.5, total_rows * 0.30 * .font_scale() + 1.5)
 
   grDevices::svg(file_name, width = 13, height = height_inches)
   on.exit(grDevices::dev.off(), add = TRUE)
@@ -1202,12 +1217,12 @@ save_funnel_plot_png <- function(model,
                                  show_studlab = TRUE) {
   grDevices::png(
     file   = file_name,
-    width  = 15,
-    height = 15,
+    width  = 9,
+    height = 9,
     units  = "in",
     res    = 300
   )
-  graphics::par(mar = c(4, 4, 2, 1))
+  graphics::par(mar = c(4, 4, 2, 1), cex = .font_scale())
   meta::funnel(model, studlab = show_studlab)
   grDevices::dev.off()
 }
@@ -1220,12 +1235,12 @@ save_baujat_plot_png <- function(model,
                                  show_studlab = TRUE) {
   grDevices::png(
     file   = file_name,
-    width  = 15,
-    height = 15,
+    width  = 9,
+    height = 9,
     units  = "in",
     res    = 300
   )
-  graphics::par(mar = c(4, 4, 2, 1))
+  graphics::par(mar = c(4, 4, 2, 1), cex = .font_scale())
   meta::baujat(model, studlab = show_studlab)
   grDevices::dev.off()
 }

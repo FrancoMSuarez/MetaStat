@@ -45,6 +45,7 @@ mod_funnel_server <- function(id, model){
       req(model())
 
       graphics::par(mar = c(4, 4, 2, 1))
+      graphics::par(cex = .font_scale())
       meta::funnel(model(), studlab = input$show_studlab)
     })
 
@@ -53,6 +54,7 @@ mod_funnel_server <- function(id, model){
       req(model())
 
       graphics::par(mar = c(4, 4, 2, 1))
+      graphics::par(cex = .font_scale())
       meta::baujat(model(), studlab = input$show_studlab)
     })
 
