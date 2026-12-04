@@ -143,6 +143,12 @@ app_ui <- function(request) {
           value = "navfunel",
           icon = icon("caret-up"),
           mod_funnel_ui("funnel_1")
+        ),
+        bslib::nav_panel(
+          title = "Baujat",
+          value = "navbaujat",
+          icon = icon("bullseye"),
+          mod_baujat_ui("baujat_1")
         )
       ),
 

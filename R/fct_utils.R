@@ -24,6 +24,158 @@ find_vars <- function(data, filter) {
 }
 
 # -------------------------------------------------------------------------
+# Opciones del modelo de efectos aleatorios (Hartung-Knapp, prediccion,
+# tau2 comun) y retransformacion de medidas
+# -------------------------------------------------------------------------
+
+#' Panel de opciones avanzadas del modelo (se muestra solo con efectos aleatorios)
+#' @noRd
+random_options_ui <- function(ns) {
+  conditionalPanel(
+    condition = sprintf("input['%s'] == 'random'", ns("model_type")),
+    tags$div(
+      class = "border rounded p-2 mb-3",
+      tags$strong("Opciones de efectos aleatorios"),
+      checkboxInput(ns("prediction"), "Intervalo de predicción (95%)", value = TRUE),
+      checkboxInput(ns("hakn"), "Ajuste de Hartung-Knapp para el IC", value = FALSE),
+      checkboxInput(ns("tau_common"), HTML("&tau;&sup2; común entre subgrupos"), value = FALSE),
+      tags$small(
+        class = "text-muted",
+        "Hartung-Knapp usa una distribución t y se recomienda con pocos estudios. ",
+        "El intervalo de predicción indica dónde se espera el efecto de un nuevo estudio."
+      )
+    )
+  )
+}
+
+#' Argumentos de meta para las opciones avanzadas
+#' @noRd
+random_options_args <- function(input, comb_random) {
+  list(
+    method.random.ci = if (isTRUE(comb_random) && isTRUE(input$hakn)) "HK" else "classic",
+    prediction       = isTRUE(comb_random) && isTRUE(input$prediction),
+    tau.common       = isTRUE(comb_random) && isTRUE(input$tau_common)
+  )
+}
+
+#' Media armónica de n (para retransformar Freeman-Tukey)
+#' @noRd
+.harmonic_n <- function(n) {
+  n <- as.numeric(n)
+  n <- n[is.finite(n) & n > 0]
+  if (length(n) == 0) return(NULL)
+  1 / mean(1 / n)
+}
+
+#' Media armónica de n por subgrupo, en el orden de subgroup.levels
+#' @noRd
+.harmonic_n_w <- function(m) {
+  if (is.null(m$subgroup) || is.null(m$subgroup.levels) || is.null(m$n)) return(NULL)
+  vapply(m$subgroup.levels, function(l) {
+    h <- .harmonic_n(m$n[as.character(m$subgroup) == as.character(l)])
+    if (is.null(h)) NA_real_ else h
+  }, numeric(1))
+}
+
+#' Retransforma valores de la escala del modelo a la escala original
+#' (logit, Freeman-Tukey y z de Fisher). Para el resto devuelve x sin cambios.
+#' @noRd
+.bt_transf <- function(m, x, n = NULL) {
+  sm <- as.character(m$sm)
+  if (identical(m$backtransf, FALSE)) return(x)
+  if (sm %in% c("PLOGIT", "PFT", "PAS", "PLN", "ZCOR")) {
+    if (identical(sm, "PFT") && is.null(n)) n <- .harmonic_n(m$n)
+    return(meta::backtransf(x, sm, n = n))
+  }
+  x
+}
+
+#' Tabla "Método" (estimador de tau2, IC usado y tau2 en subgrupos)
+#' @noRd
+.method_table <- function(m) {
+  is_random <- !isTRUE(m$common)
+  hk <- identical(as.character(m$method.random.ci)[1], "HK")
+  has_sub <- !is.null(m$subgroup) && length(m$subgroup.levels) > 1
+  res <- data.frame(
+    `Estimación de la varianza` = as.character(m$method.tau)[1],
+    check.names = FALSE, stringsAsFactors = FALSE
+  )
+  if (is_random) {
+    res$`IC del efecto combinado` <- if (hk) "Hartung-Knapp (t)" else "Normal (clásico)"
+    if (has_sub) {
+      res$`τ² en subgrupos` <- if (isTRUE(m$tau.common)) "Común" else "Separado por subgrupo"
+    }
+  }
+  sm_lbl <- c(PLOGIT = "Logit", PFT = "Freeman-Tukey (doble arcoseno)", PRAW = "Sin transformar",
+              ZCOR = "z de Fisher", COR = "Sin transformar")
+  sm <- as.character(m$sm)
+  if (sm %in% names(sm_lbl)) res$`Transformación` <- unname(sm_lbl[sm])
+  DT::datatable(
+    res, rownames = FALSE,
+    options = list(dom = "t", paging = FALSE, autoWidth = TRUE, searching = FALSE),
+    style = "bootstrap4"
+  )
+}
+
+#' Tabla del intervalo de predicción (NULL si no corresponde)
+#' @noRd
+prediction_table_ui <- function(m) {
+  if (isTRUE(m$common) || !isTRUE(m$prediction)) return(NULL)
+  lo <- suppressWarnings(as.numeric(m$lower.predict)[1])
+  hi <- suppressWarnings(as.numeric(m$upper.predict)[1])
+  if (!is.finite(lo) || !is.finite(hi)) {
+    return(tagList(
+      h3("Tabla 3b. Intervalo de predicción (95%)"),
+      tags$p(class = "text-muted", "No se puede calcular: se necesitan al menos 3 estudios.")
+    ))
+  }
+  bt <- .forest_effect_info(m)$backtransf
+  res <- data.frame(
+    Efecto = bt(m$TE.random),
+    `LI predicción [95%]` = bt(lo),
+    `LS predicción [95%]` = bt(hi),
+    check.names = FALSE
+  )
+  dt <- DT::datatable(
+    res, rownames = FALSE,
+    options = list(dom = "t", paging = FALSE, autoWidth = TRUE, searching = FALSE),
+    style = "bootstrap4"
+  )
+  dig <- if (as.character(m$sm) %in% c("PRAW", "PLOGIT", "PFT", "PAS", "PLN")) 3 else 2
+  dt <- DT::formatRound(dt, columns = names(res), digits = dig)
+  tagList(
+    h3("Tabla 3b. Intervalo de predicción (95%)"),
+    dt,
+    tags$p(
+      class = "text-muted small",
+      "Rango donde se espera el efecto verdadero de un nuevo estudio, ",
+      "considerando la heterogeneidad entre estudios (τ²)."
+    )
+  )
+}
+
+#' Encabezados de la Tabla 3: con Hartung-Knapp el estadístico es una t
+#' (el nombre interno de la columna sigue siendo "Z" para DT::formatRound)
+#' @noRd
+stat_colnames <- function(df, m) {
+  cn <- colnames(df)
+  if (!isTRUE(m$common) && identical(as.character(m$method.random.ci)[1], "HK")) {
+    gl <- suppressWarnings(as.numeric(m$df.random)[1])
+    if (!is.finite(gl)) gl <- m$k - 1
+    cn[cn == "Z"] <- sprintf("t (gl = %d)", as.integer(round(gl)))
+  }
+  cn
+}
+
+#' Título de la Tabla 3 según el modelo
+#' @noRd
+table3_title <- function(m) {
+  if (isTRUE(m$common)) return("Tabla 3. Modelo de Efectos Fijos")
+  hk <- identical(as.character(m$method.random.ci)[1], "HK")
+  paste0("Tabla 3. Modelo de Efectos Aleatorios", if (hk) " (IC de Hartung-Knapp)" else "")
+}
+
+# -------------------------------------------------------------------------
 # Extract key model metrics for comparison table
 # -------------------------------------------------------------------------
 .first_non_null <- function(...) {
@@ -53,6 +205,8 @@ extract_model_metrics <- function(model) {
       Estimacion = NA_real_,
       LI_95 = NA_real_,
       LS_95 = NA_real_,
+      LI_pred = NA_real_,
+      LS_pred = NA_real_,
       EE = NA_real_,
       p_efecto = NA_real_,
       I2_pct = NA_real_,
@@ -74,7 +228,8 @@ extract_model_metrics <- function(model) {
     "Efectos Fijos"
   } else {
     mt <- if (!is.null(model$method.tau) && nzchar(model$method.tau)) paste0(" (", model$method.tau, ")") else ""
-    paste0("Efectos Aleatorios", mt)
+    hk <- if (identical(as.character(model$method.random.ci)[1], "HK")) " + HK" else ""
+    paste0("Efectos Aleatorios", mt, hk)
   }
 
   if (is_common) {
@@ -122,6 +277,8 @@ extract_model_metrics <- function(model) {
     Estimacion  = est_bt,
     LI_95       = lo_bt,
     LS_95       = hi_bt,
+    LI_pred     = if (!is_common && isTRUE(model$prediction)) .safe_num(bt(.safe_num(model$lower.predict))) else NA_real_,
+    LS_pred     = if (!is_common && isTRUE(model$prediction)) .safe_num(bt(.safe_num(model$upper.predict))) else NA_real_,
     EE          = se,
     p_efecto    = pval,
     I2_pct      = if (is.finite(.safe_num(model$I2))) .safe_num(model$I2) * 100 else NA_real_,
@@ -280,12 +437,12 @@ build_compare_forest_plot <- function(compare_df) {
     ASD    = "Diferencia de arcoseno (ASD)",
     MD     = "Diferencia de medias (MD)",
     SMD    = "Diferencia de medias estandarizada (SMD)",
-    COR    = "Correlacion (r)",
-    ZCOR   = "Correlacion (r)",
-    PRAW   = "Proporcion",
-    PLOGIT = "Proporcion",
-    PFT    = "Proporcion",
-    PAS    = "Proporcion",
+    COR    = "Correlación (r)",
+    ZCOR   = "Correlación (r)",
+    PRAW   = "Proporción",
+    PLOGIT = "Proporción",
+    PFT    = "Proporción",
+    PAS    = "Proporción",
     MRAW   = "Media"
   )
   axis_label <- if (sm %in% names(label_map)) unname(label_map[sm]) else paste0("Efecto (", sm, ")")
@@ -293,11 +450,15 @@ build_compare_forest_plot <- function(compare_df) {
   ratio_sms <- c("ROM", "OR", "RR", "HR", "IRR", "DOR")
   is_log <- backtransf && (sm %in% ratio_sms)
 
-  bt_fn <- function(x) {
+  bt_fn <- function(x, n = NULL) {
     if (!backtransf) return(x)
     if (sm %in% ratio_sms) return(exp(x))
     if (sm == "ZCOR") return(tanh(x))
     if (sm == "PLOGIT") return(stats::plogis(x))
+    if (sm %in% c("PFT", "PAS", "PLN")) {
+      if (is.null(n)) n <- .harmonic_n(model$n)
+      return(meta::backtransf(x, sm, n = n))
+    }
     x
   }
 
@@ -377,9 +538,11 @@ build_compare_forest_plot <- function(compare_df) {
   w_sum <- sum(w_raw, na.rm = TRUE)
   w_pct <- if (is.finite(w_sum) && w_sum > 0) 100 * w_raw / w_sum else rep(100 / k, k)
 
-  te_bt    <- bt(model$TE)
-  lower_bt <- bt(model$lower)
-  upper_bt <- bt(model$upper)
+  n_i      <- if (!is.null(model$n) && length(model$n) == k) model$n else NULL
+  te_bt    <- bt(model$TE, n_i)
+  lower_bt <- bt(model$lower, n_i)
+  upper_bt <- bt(model$upper, n_i)
+  n_w      <- .harmonic_n_w(model)
 
   # Extra columns selected by user (avoid duplicating studlab/Author if redundant)
   extra_df <- NULL
@@ -435,13 +598,13 @@ build_compare_forest_plot <- function(compare_df) {
       }
 
       if (use_random && !is.null(model$TE.random.w)) {
-        sub_est <- bt(model$TE.random.w[s_i])
-        sub_lo  <- bt(model$lower.random.w[s_i])
-        sub_hi  <- bt(model$upper.random.w[s_i])
+        sub_est <- bt(model$TE.random.w[s_i], if (!is.null(n_w)) n_w[s_i] else NULL)
+        sub_lo  <- bt(model$lower.random.w[s_i], if (!is.null(n_w)) n_w[s_i] else NULL)
+        sub_hi  <- bt(model$upper.random.w[s_i], if (!is.null(n_w)) n_w[s_i] else NULL)
       } else if (!is.null(model$TE.common.w)) {
-        sub_est <- bt(model$TE.common.w[s_i])
-        sub_lo  <- bt(model$lower.common.w[s_i])
-        sub_hi  <- bt(model$upper.common.w[s_i])
+        sub_est <- bt(model$TE.common.w[s_i], if (!is.null(n_w)) n_w[s_i] else NULL)
+        sub_lo  <- bt(model$lower.common.w[s_i], if (!is.null(n_w)) n_w[s_i] else NULL)
+        sub_hi  <- bt(model$upper.common.w[s_i], if (!is.null(n_w)) n_w[s_i] else NULL)
       } else {
         sub_est <- NA_real_; sub_lo <- NA_real_; sub_hi <- NA_real_
       }
@@ -472,6 +635,11 @@ build_compare_forest_plot <- function(compare_df) {
     ov_hi  <- bt(model$upper.random)
     if (is.finite(ov_est)) {
       add_row("overall", "Efecto Aleatorio (Total)", ov_est, ov_lo, ov_hi, 100)
+    }
+    pr_lo <- suppressWarnings(as.numeric(model$lower.predict)[1])
+    pr_hi <- suppressWarnings(as.numeric(model$upper.predict)[1])
+    if (isTRUE(model$prediction) && is.finite(pr_lo) && is.finite(pr_hi)) {
+      add_row("predict", "Intervalo de predicción", NA_real_, bt(pr_lo), bt(pr_hi), NA_real_)
     }
   }
 
@@ -553,10 +721,10 @@ build_compare_forest_plot <- function(compare_df) {
   if (!is.null(model$Q) && is.finite(model$Q)) {
     df_q <- if (!is.null(model$df.Q)) model$df.Q else NA
     pval_q <- if (!is.null(model$pval.Q) && is.finite(model$pval.Q)) {
-      if (model$pval.Q < 0.001) "< 0.001" else sprintf("%.3f", model$pval.Q)
+      if (model$pval.Q < 0.001) "< 0.001" else sprintf("= %.3f", model$pval.Q)
     } else NA
     q_txt <- if (!is.na(df_q) && !is.na(pval_q)) {
-      sprintf("Q = %.2f (gl = %d, p = %s)", model$Q, as.integer(df_q), pval_q)
+      sprintf("Q = %.2f (gl = %d, p %s)", model$Q, as.integer(df_q), pval_q)
     } else {
       sprintf("Q = %.2f", model$Q)
     }
@@ -569,7 +737,8 @@ build_compare_forest_plot <- function(compare_df) {
     "Modelo: Efectos Fijos"
   } else {
     mt <- if (!is.null(model$method.tau) && model$method.tau != "") paste0(" (", model$method.tau, ")") else ""
-    paste0("Modelo: Efectos Aleatorios", mt)
+    hk <- if (identical(as.character(model$method.random.ci)[1], "HK")) ", IC de Hartung-Knapp" else ""
+    paste0("Modelo: Efectos Aleatorios", mt, hk)
   }
 
   if (length(parts) > 0) {
@@ -616,7 +785,7 @@ build_ggplot_forest <- function(model,
     df$bg_fill[alt] <- pal$zebra_fill
   }
   df$bg_fill[df$row_type == "subgroup_header"] <- pal$subgroup_fill
-  df$bg_fill[df$row_type == "overall"] <- pal$overall_fill
+  df$bg_fill[df$row_type %in% c("overall", "predict")] <- pal$overall_fill
 
   overall_idx <- which(df$row_type == "overall")
   overall_sep_y <- if (length(overall_idx) > 0) max(df$y[overall_idx]) + 0.5 else NA_real_
@@ -867,6 +1036,17 @@ build_ggplot_forest <- function(model,
       )
   }
 
+  # Intervalo de prediccion: barra horizontal bajo el diamante global
+  pred_df <- df[df$row_type == "predict" & is.finite(df$lower) & is.finite(df$upper), , drop = FALSE]
+  if (info$is_log) pred_df <- pred_df[pred_df$lower > 0 & pred_df$upper > 0, , drop = FALSE]
+  if (nrow(pred_df) > 0) {
+    p_mid <- p_mid + ggplot2::geom_rect(
+      data = pred_df,
+      ggplot2::aes(xmin = lower, xmax = upper, ymin = y - 0.13, ymax = y + 0.13),
+      fill = col.diamond, color = col.diamond, alpha = 0.35, linewidth = 0.4
+    )
+  }
+
   # Header label on center panel
   mid_header_x <- if (info$is_log) sqrt(x_lim[1] * x_lim[2]) else mean(x_lim)
   p_mid <- p_mid +
@@ -892,10 +1072,14 @@ build_ggplot_forest <- function(model,
   # -----------------------------------------------------------------------
   # 3. Right panel: Estimate [95% CI] and Weight (%)
   # -----------------------------------------------------------------------
+  dig <- if (info$sm %in% c("PRAW", "PLOGIT", "PFT", "PAS", "PLN")) 3 else 2
+  fmt3 <- paste0("%.", dig, "f [%.", dig, "f; %.", dig, "f]")
+  fmt2 <- paste0("[%.", dig, "f; %.", dig, "f]")
   ci_str <- ifelse(
     is.finite(df$est),
-    sprintf("%.2f [%.2f; %.2f]", df$est, df$lower, df$upper),
-    ""
+    sprintf(fmt3, df$est, df$lower, df$upper),
+    ifelse(df$row_type == "predict" & is.finite(df$lower),
+           sprintf(fmt2, df$lower, df$upper), "")
   )
   w_str <- ifelse(
     is.finite(df$weight),

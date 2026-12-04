@@ -75,6 +75,8 @@ mod_difdemedias_ui <- function(id) {
                                    "Empirical Bayes (EB)" = "EB"),
                     selected = "DL"),
 
+        random_options_ui(ns),
+
         actionButton(ns("run_model"), "Ajustar modelo",
                      class = "btn-primary")
       ),
@@ -151,6 +153,7 @@ mod_difdemedias_server <- function(id, file_data){
       # Eleccion de efectos
       comb_fixed <- input$model_type == "fixed"
       comb_random <- input$model_type == "random"
+      ropts <- random_options_args(input, comb_random)
 
       m <- meta::metacont(
         n.e = Ne,
@@ -166,6 +169,9 @@ mod_difdemedias_server <- function(id, file_data){
         random = comb_random,
         #outclab = "Metaanálisis de Efectos Fijos para Cociente de Medias",
         method.tau = input$method_tau,
+        method.random.ci = ropts$method.random.ci,
+        prediction = ropts$prediction,
+        tau.common = ropts$tau.common,
         backtransf = TRUE,  # Transformación inversa para el cociente
         subgroup = if (!is.null(metaanalisis_df$Subgroup) &&
                        length(unique(metaanalisis_df$Subgroup)) > 1) metaanalisis_df$Subgroup else NULL  # Subgrupo si existe
@@ -290,6 +296,7 @@ mod_difdemedias_server <- function(id, file_data){
 
 
       res3 <- DT::datatable(res_3_data(),
+                            colnames = stat_colnames(res_3_data(), m),
                             rownames = F,
                             options = list(
                               dom = "t",
@@ -359,19 +366,7 @@ mod_difdemedias_server <- function(id, file_data){
         digits = 5
       )
 
-      res6=as.data.frame(m$method.tau)
-      colnames(res6)=c("Estimación de la varianza")
-      rownames(res6)="Método"
-
-      res6 <- DT::datatable(res6,
-                            rownames = F,
-                            options = list(
-                              dom = "t",
-                              paging = FALSE,
-                              autoWidth = TRUE,
-                              searching = FALSE
-                            ),
-                            style = 'bootstrap4')
+      res6 <- .method_table(m)
 
       if (!is.null(m$subgroup)){
 
@@ -499,10 +494,9 @@ mod_difdemedias_server <- function(id, file_data){
           model_summary,
           h3("Tabla 2. Cantidad de Estudios Combinados e Individuales"),
           res2,
-          h3(if(m$common == T)
-          {"Tabla 3. Modelo de Efectos Fijos"}
-          else {"Tabla 3. Modelo de Efectos Aleatorios"}),
+          h3(table3_title(m)),
           res3,
+          prediction_table_ui(m),
           h3("Tabla 4. Cuantificación de Heterogeneidad"),
           res4,
           h3("Tabla 5. Prueba de Heterogeneidad"),
@@ -526,10 +520,9 @@ mod_difdemedias_server <- function(id, file_data){
           model_summary,
           h3("Tabla 2. Cantidad de Estudios Combinados e Individuales"),
           res2,
-          h3(if(m$common == T)
-          {"Tabla 3. Modelo de Efectos Fijos"}
-          else {"Tabla 3. Modelo de Efectos Aleatorios"}),
+          h3(table3_title(m)),
           res3,
+          prediction_table_ui(m),
           h3("Tabla 4. Cuantificación de Heterogeneidad"),
           res4,
           h3("Tabla 5. Prueba de Heterogeneidad"),

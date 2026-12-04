@@ -136,7 +136,8 @@ mod_forestplot_server <- function(id, model) {
       total_studies <- length(m$studlab)
       sub_vec <- if (!is.null(m$subgroup)) m$subgroup else m$byvar
       n_sub <- if (!is.null(sub_vec)) length(unique(sub_vec[!is.na(sub_vec)])) else 0
-      total_rows <- total_studies + (if (n_sub > 1) n_sub * 2 else 0) + 4
+      total_rows <- total_studies + (if (n_sub > 1) n_sub * 2 else 0) + 4 +
+        (if (isTRUE(m$prediction) && !isTRUE(m$common)) 1 else 0)
       plot_height <- max(480, 120 + total_rows * 26 * .font_scale())
 
       div(

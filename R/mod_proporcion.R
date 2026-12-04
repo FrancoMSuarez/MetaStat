@@ -37,6 +37,14 @@ mod_proporcion_ui <- function(id) {
                     choices = c("",NULL),
                     selected = ""),
 
+        selectInput(ns("sm_prop"),
+                    "Transformación de la proporción",
+                    choices = list(
+                      "Sin transformar (PRAW)" = "PRAW",
+                      "Logit (PLOGIT)" = "PLOGIT",
+                      "Freeman-Tukey doble arcoseno (PFT)" = "PFT"),
+                    selected = "PRAW"),
+
         selectInput(ns("model_type"),
                     "Seleccionar Tipo de Modelo",
                     choices = list(
@@ -54,6 +62,8 @@ mod_proporcion_ui <- function(id) {
                                    "Hedges (HE)" = "HE",
                                    "Empirical Bayes (EB)" = "EB"),
                     selected = "DL"),
+
+        random_options_ui(ns),
 
         actionButton(ns("run_model"), "Ajustar modelo",
                      class = "btn-primary")
@@ -122,16 +132,21 @@ mod_proporcion_server <- function(id, file_data){
       # Eleccion de efectos
       comb_fixed <- input$model_type == "fixed"
       comb_random <- input$model_type == "random"
+      ropts <- random_options_args(input, comb_random)
 
       m <- meta::metaprop(
         event = eventos,
         n = N,
         data = metaanalisis_df,
-        sm = "PRAW",
+        sm = input$sm_prop,
+        method = "Inverse",
         studlab = Author,  # Etiquetas de estudios (autores)
         common = comb_fixed,
         random = comb_random,
         method.tau = input$method_tau,
+        method.random.ci = ropts$method.random.ci,
+        prediction = ropts$prediction,
+        tau.common = ropts$tau.common,
         backtransf = TRUE,
         subgroup = if (!is.null(metaanalisis_df$Subgroup) &&
                        length(unique(metaanalisis_df$Subgroup)) > 1) metaanalisis_df$Subgroup else NULL  # Subgrupo si existe
@@ -146,6 +161,9 @@ mod_proporcion_server <- function(id, file_data){
       req(m)
       if (m$common == TRUE){
         res1 <- data.frame(summary(m))
+        res1$TE <- .bt_transf(m, res1$TE, n = res1$n)
+        res1$lower <- .bt_transf(m, res1$lower, n = res1$n)
+        res1$upper <- .bt_transf(m, res1$upper, n = res1$n)
         res1$Ponderacion= res1$w.common/sum(res1$w.common)*100
         res1 <- dplyr::select( res1, "event", "n","studlab","TE","seTE","lower","upper","w.common", "Ponderacion")
         colnames(res1)=c("Evento", "n", "Estudio", "Proporción","E.E.", "LI[95%]", "LS[95%]", "Ponderación" , "Ponderación (%)")
@@ -153,6 +171,9 @@ mod_proporcion_server <- function(id, file_data){
 
       if (m$common == FALSE){
         res1 <- data.frame(summary(m))
+        res1$TE <- .bt_transf(m, res1$TE, n = res1$n)
+        res1$lower <- .bt_transf(m, res1$lower, n = res1$n)
+        res1$upper <- .bt_transf(m, res1$upper, n = res1$n)
         res1$Ponderacion= res1$w.random/sum(res1$w.random)*100
         res1 <- dplyr::select( res1, "event", "n","studlab","TE","seTE","lower","upper","w.random", "Ponderacion")
         colnames(res1)=c("Evento", "n", "Estudio", "Proporción", "E.E.", "LI[95%]", "LS[95%]", "Ponderación" , "Ponderación (%)")
@@ -167,10 +188,10 @@ mod_proporcion_server <- function(id, file_data){
         res8dt <-
           data.frame(
             Subgrupo = m[["subgroup.levels"]],
-            Estimación = m[["TE.common.w"]],
+            Estimación = .bt_transf(m, m[["TE.common.w"]], n = .harmonic_n_w(m)),
             EE = m[["seTE.common.w"]],
-            `LI[95%]` = m[["lower.common.w"]],
-            `LS[95%]` = m[["upper.common.w"]],
+            `LI[95%]` = .bt_transf(m, m[["lower.common.w"]], n = .harmonic_n_w(m)),
+            `LS[95%]` = .bt_transf(m, m[["upper.common.w"]], n = .harmonic_n_w(m)),
             `Ponderación` = (m$w.common.w / sum(m$w.common.w)) * 100
           )
         colnames(res8dt) = c("Subgrupo","Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación")
@@ -181,10 +202,10 @@ mod_proporcion_server <- function(id, file_data){
         res8dt <-
           data.frame(
             Subgrupo = m[["subgroup.levels"]],
-            Estimación = m[["TE.random.w"]],
+            Estimación = .bt_transf(m, m[["TE.random.w"]], n = .harmonic_n_w(m)),
             EE = m[["seTE.random.w"]],
-            `LI[95%]` = m[["lower.random.w"]],
-            `LS[95%]` = m[["upper.random.w"]],
+            `LI[95%]` = .bt_transf(m, m[["lower.random.w"]], n = .harmonic_n_w(m)),
+            `LS[95%]` = .bt_transf(m, m[["upper.random.w"]], n = .harmonic_n_w(m)),
             `Ponderación` = (m$w.random.w / sum(m$w.random.w)) * 100
           )
         colnames(res8dt) = c("Subgrupo","Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación")
@@ -198,12 +219,12 @@ mod_proporcion_server <- function(id, file_data){
       m <- model()
       req(m)
       if(m$common == TRUE){
-        res3 <- as.data.frame(cbind(m$TE.common, m$lower.common, m$upper.common ))
+        res3 <- as.data.frame(cbind(.bt_transf(m, m$TE.common), .bt_transf(m, m$lower.common), .bt_transf(m, m$upper.common) ))
         colnames(res3)=c("Proporción", "LI[95%]", "LS[95%]")
         return(res3)
       }
       if(m$common == FALSE){
-        res3 <- as.data.frame(cbind(m$TE.random, m$lower.random, m$upper.random ))
+        res3 <- as.data.frame(cbind(.bt_transf(m, m$TE.random), .bt_transf(m, m$lower.random), .bt_transf(m, m$upper.random) ))
         colnames(res3)=c("Proporción", "LI[95%]", "LS[95%]")
         return(res3)
       }
@@ -228,7 +249,7 @@ mod_proporcion_server <- function(id, file_data){
         model_summary,
         columns = c("Evento", "n", "Proporción", "E.E.",
                     "LI[95%]", "LS[95%]", "Ponderación" , "Ponderación (%)"),
-        digits = 2
+        digits = 3
       )
 
 
@@ -250,6 +271,7 @@ mod_proporcion_server <- function(id, file_data){
 
 
       res3 <- DT::datatable(res_3_data(),
+                            colnames = stat_colnames(res_3_data(), m),
                             rownames = F,
                             options = list(
                               dom = "t",
@@ -262,7 +284,7 @@ mod_proporcion_server <- function(id, file_data){
       res3 <- DT::formatRound(
         res3,
         columns = c("Proporción", "LI[95%]", "LS[95%]"),
-        digits = 2
+        digits = 3
       )
 
       # res3 <- DT::formatRound(
@@ -319,19 +341,7 @@ mod_proporcion_server <- function(id, file_data){
         digits = 5
       )
 
-      res6=as.data.frame(m$method.tau)
-      colnames(res6)=c("Estimación de la varianza")
-      rownames(res6)="Método"
-
-      res6 <- DT::datatable(res6,
-                            rownames = F,
-                            options = list(
-                              dom = "t",
-                              paging = FALSE,
-                              autoWidth = TRUE,
-                              searching = FALSE
-                            ),
-                            style = 'bootstrap4')
+      res6 <- .method_table(m)
 
       if (!is.null(m$subgroup)){
 
@@ -348,7 +358,7 @@ mod_proporcion_server <- function(id, file_data){
         res8 <- DT::formatRound(
           res8,
           columns = c("Estimación", "EE", "LI[95%]", "LS[95%]", "Ponderación"),
-          digits = 2
+          digits = 3
         )
 
         res9 <-
@@ -459,10 +469,9 @@ mod_proporcion_server <- function(id, file_data){
           model_summary,
           h3("Tabla 2. Cantidad de Estudios Combinados e Individuales"),
           res2,
-          h3(if(m$common == T)
-          {"Tabla 3. Modelo de Efectos Fijos"}
-          else {"Tabla 3. Modelo de Efectos Aleatorios"}),
+          h3(table3_title(m)),
           res3,
+          prediction_table_ui(m),
           h3("Tabla 4. Cuantificación de Heterogeneidad"),
           res4,
           h3("Tabla 5. Prueba de Heterogeneidad"),
@@ -486,10 +495,9 @@ mod_proporcion_server <- function(id, file_data){
           model_summary,
           h3("Tabla 2. Cantidad de Estudios Combinados e Individuales"),
           res2,
-          h3(if(m$common == T)
-          {"Tabla 3. Modelo de Efectos Fijos"}
-          else {"Tabla 3. Modelo de Efectos Aleatorios"}),
+          h3(table3_title(m)),
           res3,
+          prediction_table_ui(m),
           h3("Tabla 4. Cuantificación de Heterogeneidad"),
           res4,
           h3("Tabla 5. Prueba de Heterogeneidad"),

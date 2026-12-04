@@ -58,6 +58,7 @@ app_server <- function(input, output, session) {
   shinyjs::hide(selector = '#navbar li a[data-value="navprop"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navrr"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navfunel"]')
+  shinyjs::hide(selector = '#navbar li a[data-value="navbaujat"]')
   shinyjs::hide(selector = '#navbar li a[data-value="navmetareg"]')
   shinyjs::hide(selector = '#navbar li a[data-value="metCont"]')
   shinyjs::hide(selector = '#navbar li a[data-value="metDis"]')
@@ -79,6 +80,7 @@ app_server <- function(input, output, session) {
       shinyjs::hide(selector = '#navbar li a[data-value="navprop"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navrr"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navfunel"]')
+      shinyjs::hide(selector = '#navbar li a[data-value="navbaujat"]')
       shinyjs::hide(selector = '#navbar li a[data-value="navmetareg"]')
       shinyjs::hide(selector = '#navbar li a[data-value="metCont"]')
       shinyjs::hide(selector = '#navbar li a[data-value="metDis"]')
@@ -104,6 +106,7 @@ app_server <- function(input, output, session) {
     shinyjs::hide(selector = '#navbar li a[data-value="navprop"]')
     shinyjs::hide(selector = '#navbar li a[data-value="navrr"]')
     shinyjs::hide(selector = '#navbar li a[data-value="navfunel"]')
+    shinyjs::hide(selector = '#navbar li a[data-value="navbaujat"]')
     shinyjs::hide(selector = '#navbar li a[data-value="navmetareg"]')
     shinyjs::hide(selector = '#navbar li a[data-value="metCont"]')
     shinyjs::hide(selector = '#navbar li a[data-value="metDis"]')
@@ -120,6 +123,7 @@ app_server <- function(input, output, session) {
       shinyjs::show(selector = '#navbar li a[data-value="navmedia"]')
       shinyjs::show(selector = '#navbar li a[data-value="navforest"]')
       shinyjs::show(selector = '#navbar li a[data-value="navfunel"]')
+      shinyjs::show(selector = '#navbar li a[data-value="navbaujat"]')
       shinyjs::show(selector = '#navbar li a[data-value="navmetareg"]')
       shinyjs::show(selector = '#navbar li a[data-value="visu"]')
       shinyjs::show(selector = '#navbar li a[data-value="navcompare"]')
@@ -137,6 +141,7 @@ app_server <- function(input, output, session) {
       shinyjs::show(selector = '#navbar li a[data-value="navrr"]')
       shinyjs::show(selector = '#navbar li a[data-value="navforest"]')
       shinyjs::show(selector = '#navbar li a[data-value="navfunel"]')
+      shinyjs::show(selector = '#navbar li a[data-value="navbaujat"]')
       shinyjs::show(selector = '#navbar li a[data-value="navmetareg"]')
       shinyjs::show(selector = '#navbar li a[data-value="visu"]')
       shinyjs::show(selector = '#navbar li a[data-value="navcompare"]')
@@ -165,6 +170,7 @@ app_server <- function(input, output, session) {
       mounted$vis <- TRUE
       mod_forestplot_server("forestplot_1", active_model)
       mod_funnel_server("funnel_1", active_model)
+      mod_baujat_server("baujat_1", active_model)
       mod_metaregresion_server("metaregresion_1", active_model, file_data)
     }
   }
@@ -186,7 +192,8 @@ app_server <- function(input, output, session) {
         "Efectos Fijos"
       } else {
         mt <- if (!is.null(m$method.tau) && nzchar(m$method.tau)) paste0(" ", m$method.tau) else ""
-        paste0("Efectos Aleatorios", mt)
+        hk <- if (identical(as.character(m$method.random.ci)[1], "HK")) " + HK" else ""
+        paste0("Efectos Aleatorios", mt, hk)
       }
       sub_vec <- if (!is.null(m$subgroup)) m$subgroup else m$byvar
       sub_lbl <- if (!is.null(sub_vec) && !is.null(m$subgroup.levels) && length(m$subgroup.levels) > 1) {
@@ -194,7 +201,8 @@ app_server <- function(input, output, session) {
       } else {
         ""
       }
-      store_model(paste0(base_name, " - ", tipo_lbl, sub_lbl), m)
+      sm_lbl <- switch(as.character(m$sm), PLOGIT = " [logit]", PFT = " [Freeman-Tukey]", ZCOR = " [z de Fisher]", "")
+      store_model(paste0(base_name, sm_lbl, " - ", tipo_lbl, sub_lbl), m)
     })
   }
 
@@ -213,6 +221,7 @@ app_server <- function(input, output, session) {
       "navrr"            = ensure_module("rr",            mod_risk_rel_server,        "risk_rel_1",        "Riesgo relativo"),
       "navforest"        = init_vis_once(),
       "navfunel"         = init_vis_once(),
+      "navbaujat"        = init_vis_once(),
       "navmetareg"       = init_vis_once(),
       NULL
     )

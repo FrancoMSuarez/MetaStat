@@ -80,7 +80,7 @@ mod_model_compare_server <- function(id, models_store) {
       display_df <- df
       colnames(display_df) <- c(
         "Modelo", "Medida", "Tipo", "k",
-        "Estimación", "LI 95%", "LS 95%", "EE", "p (efecto)",
+        "Estimación", "LI 95%", "LS 95%", "LI pred. 95%", "LS pred. 95%", "EE", "p (efecto)",
         "I2 (%)", "Tau2", "Q", "p (het.)",
         "Subgrupos", "Q subgrupos", "p (subgrupos)"
       )
@@ -97,7 +97,7 @@ mod_model_compare_server <- function(id, models_store) {
       )
       dt <- DT::formatRound(
         dt,
-        columns = c("Estimación", "LI 95%", "LS 95%", "EE", "Tau2", "Q", "Q subgrupos"),
+        columns = c("Estimación", "LI 95%", "LS 95%", "LI pred. 95%", "LS pred. 95%", "EE", "Tau2", "Q", "Q subgrupos"),
         digits = 4
       )
       dt <- DT::formatRound(dt, columns = c("I2 (%)"), digits = 1)
