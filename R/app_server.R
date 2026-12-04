@@ -195,7 +195,7 @@ app_server <- function(input, output, session) {
         ""
       }
       store_model(paste0(base_name, " - ", tipo_lbl, sub_lbl), m)
-    }, ignoreInit = TRUE)
+    })
   }
 
   observeEvent(input$navbar, {
