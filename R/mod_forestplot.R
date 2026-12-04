@@ -4,7 +4,7 @@
 #' @param id,input,output,session Internal parameters for {shiny}.
 #' @noRd
 #' @import shiny
-#' @import colourpicker
+#' @importFrom colourpicker colourInput
 #' @importFrom bslib card layout_sidebar sidebar
 mod_forestplot_ui <- function(id) {
   ns <- NS(id)

@@ -12,12 +12,14 @@ Authors@R:
 Description: MetaStat provides a graphical user interface for conducting
     meta-analyses of continuous and discrete outcomes. It supports
     fixed-effect and random-effects models, subgroup analysis,
-    meta-regression, and standard diagnostic visualizations (forest plot,
-    funnel plot, Baujat plot). Built with Shiny, it requires no
+    meta-regression, prediction intervals, the Hartung-Knapp adjustment,
+    and standard diagnostic visualizations (forest plot, funnel plot with
+    Egger's test, Baujat plot). It includes example datasets, Excel
+    templates and data validation. Built with Shiny, it requires no
     programming experience.
 License: MIT + file LICENSE
 URL: https://github.com/FrancoMSuarez/MetaStat,
-    https://francosuarez.shinyapps.io/metastats/
+    https://francosuarez.shinyapps.io/metastat/
 BugReports: https://github.com/FrancoMSuarez/MetaStat/issues
 Imports:
     bslib,
@@ -27,10 +29,16 @@ Imports:
     DT,
     ggplot2,
     golem,
+    graphics,
+    grDevices,
+    grid,
     gtable,
-    meta,
+    meta (>= 8.0-0),
     readxl,
     shiny,
+    shinyjs,
+    stats,
+    utils
 Suggests:
     spelling,
     testthat (>= 3.0.0)
